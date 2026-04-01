@@ -1,15 +1,17 @@
 #!/bin/bash
 # ============================================================
 #  Veille IA quotidienne — lanceur avec musique de fin
+#  Exécuté par Claude Code CLI (claude -p) via cron
 #  Cron : 0 8 * * * /home/user/Sandbox/run_daily_news.sh
 # ============================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOG_FILE="$SCRIPT_DIR/rapports/cron_$(date +%Y-%m-%d).log"
 MUSIC_FILE="$HOME/Desktop/tâches planifiées/scooby.waw"
+CLAUDE_BIN="/opt/node22/bin/claude"
+REPORT_FILE="$SCRIPT_DIR/rapports/veille_ia_$(date +%Y-%m-%d).txt"
 
 # Chargement de l'environnement utilisateur (clé API, PATH, etc.)
-# On essaie d'abord .profile puis .bashrc
 if [ -f "$HOME/.profile" ]; then
     # shellcheck source=/dev/null
     source "$HOME/.profile" 2>/dev/null || true
@@ -21,21 +23,41 @@ fi
 
 mkdir -p "$SCRIPT_DIR/rapports"
 
+PROMPT="Tu es un assistant de veille technologique IA.
+Aujourd'hui c'est le $(date '+%d/%m/%Y').
+
+Effectue une veille complète avec recherche web sur :
+1. **Claude Code** : nouvelles fonctionnalités, mises à jour, annonces récentes.
+2. **Claude & Anthropic** : nouveaux modèles, annonces produits, recherches publiées.
+3. **Grosses actualités IA du moment** : OpenAI, Google DeepMind, Meta AI, Mistral, régulation, etc.
+
+Pour chaque catégorie, donne les 3-5 actualités les plus importantes avec source et date.
+Formate avec des sections claires. Sois précis et factuel.
+
+Sauvegarde le rapport final dans le fichier : $REPORT_FILE"
+
 {
     echo "========================================"
-    echo " Démarrage veille IA — $(date '+%d/%m/%Y %H:%M:%S')"
+    echo " Démarrage veille IA (Claude Code) — $(date '+%d/%m/%Y %H:%M:%S')"
     echo "========================================"
 
-    # Lancement du script Python
-    /usr/local/bin/python3 "$SCRIPT_DIR/daily_ai_news.py"
+    # Lancement via Claude Code CLI
+    "$CLAUDE_BIN" \
+        --dangerously-skip-permissions \
+        --output-format text \
+        -p "$PROMPT" \
+        --cwd "$SCRIPT_DIR"
     EXIT_CODE=$?
 
     if [ $EXIT_CODE -eq 0 ]; then
         echo ""
         echo "✓ Veille terminée avec succès."
+        echo "  Rapport : $REPORT_FILE"
     else
         echo ""
         echo "✗ Erreur lors de la veille (code: $EXIT_CODE)."
+        echo "  Fallback vers le script Python..."
+        /usr/local/bin/python3 "$SCRIPT_DIR/daily_ai_news.py"
     fi
 
     echo "========================================"

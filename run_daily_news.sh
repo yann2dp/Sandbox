@@ -1,8 +1,8 @@
 #!/bin/bash
 # ============================================================
 #  Veille IA quotidienne — lanceur avec musique de fin
-#  Exécuté par Claude Code CLI (claude -p) via cron
-#  Cron : 0 8 * * * /home/user/Sandbox/run_daily_news.sh
+#  Exécuté par la tâche planifiée Claude Code Desktop
+#  Usage : bash run_daily_news.sh [--music-only]
 # ============================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,6 +10,43 @@ LOG_FILE="$SCRIPT_DIR/rapports/cron_$(date +%Y-%m-%d).log"
 MUSIC_FILE="$HOME/Desktop/tâches planifiées/scooby.waw"
 CLAUDE_BIN="/opt/node22/bin/claude"
 REPORT_FILE="$SCRIPT_DIR/rapports/veille_ia_$(date +%Y-%m-%d).txt"
+
+# --- Fonction lecture audio ---
+play_music() {
+    local file="$1"
+    if [ ! -f "$file" ]; then
+        echo "⚠  Fichier audio introuvable : $file" | tee -a "$LOG_FILE"
+        return 1
+    fi
+
+    if command -v aplay &>/dev/null; then
+        aplay "$file" 2>/dev/null &
+    elif command -v paplay &>/dev/null; then
+        paplay "$file" 2>/dev/null &
+    elif command -v ffplay &>/dev/null; then
+        ffplay -nodisp -autoexit "$file" 2>/dev/null &
+    elif command -v mpg123 &>/dev/null; then
+        mpg123 -q "$file" 2>/dev/null &
+    elif command -v cvlc &>/dev/null; then
+        cvlc --play-and-exit "$file" 2>/dev/null &
+    elif command -v mplayer &>/dev/null; then
+        mplayer -really-quiet "$file" 2>/dev/null &
+    else
+        echo "⚠  Aucun lecteur audio trouvé (aplay, paplay, ffplay, mpg123, vlc, mplayer)." | tee -a "$LOG_FILE"
+        return 1
+    fi
+
+    echo "♪  Lecture de la musique de fin : $(basename "$file")" | tee -a "$LOG_FILE"
+    return 0
+}
+
+# --- Mode --music-only : appelé en fin de tâche planifiée Claude Code ---
+if [ "${1:-}" = "--music-only" ]; then
+    play_music "$MUSIC_FILE"
+    exit 0
+fi
+
+# --- Exécution complète (mode manuel) ---
 
 # Chargement de l'environnement utilisateur (clé API, PATH, etc.)
 if [ -f "$HOME/.profile" ]; then
@@ -41,7 +78,6 @@ Sauvegarde le rapport final dans le fichier : $REPORT_FILE"
     echo " Démarrage veille IA (Claude Code) — $(date '+%d/%m/%Y %H:%M:%S')"
     echo "========================================"
 
-    # Lancement via Claude Code CLI
     "$CLAUDE_BIN" \
         --dangerously-skip-permissions \
         --output-format text \
@@ -65,36 +101,6 @@ Sauvegarde le rapport final dans le fichier : $REPORT_FILE"
     echo "========================================"
 
 } 2>&1 | tee "$LOG_FILE"
-
-# --- Lecture de la musique de fin ---
-play_music() {
-    local file="$1"
-    if [ ! -f "$file" ]; then
-        echo "⚠  Fichier audio introuvable : $file" | tee -a "$LOG_FILE"
-        return 1
-    fi
-
-    # Essai des lecteurs audio disponibles (du plus courant au moins courant)
-    if command -v aplay &>/dev/null; then
-        aplay "$file" 2>/dev/null &
-    elif command -v paplay &>/dev/null; then
-        paplay "$file" 2>/dev/null &
-    elif command -v ffplay &>/dev/null; then
-        ffplay -nodisp -autoexit "$file" 2>/dev/null &
-    elif command -v mpg123 &>/dev/null; then
-        mpg123 -q "$file" 2>/dev/null &
-    elif command -v cvlc &>/dev/null; then
-        cvlc --play-and-exit "$file" 2>/dev/null &
-    elif command -v mplayer &>/dev/null; then
-        mplayer -really-quiet "$file" 2>/dev/null &
-    else
-        echo "⚠  Aucun lecteur audio trouvé (aplay, paplay, ffplay, mpg123, vlc, mplayer)." | tee -a "$LOG_FILE"
-        return 1
-    fi
-
-    echo "♪  Lecture de la musique de fin : $(basename "$file")" | tee -a "$LOG_FILE"
-    return 0
-}
 
 play_music "$MUSIC_FILE"
 
